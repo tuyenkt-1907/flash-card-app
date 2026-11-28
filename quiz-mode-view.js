@@ -4,12 +4,12 @@ window.createQuizView = function ({ words, onAnswered }) {
   const $ = (id) => document.getElementById(id);
   let current = null; // { word, correctIndex, pickedIndex }
 
-  function show(word, mode) {
+  function show(word, mode, badge) {
     const field = mode === "jp" ? "meaning" : "word";
     const { options, correctIndex } = QuizChoices.buildChoices(word, words, field);
     current = { word, correctIndex, pickedIndex: null };
 
-    $("quiz-badge").textContent = `Bài ${word.lesson} · #${word.id}`;
+    $("quiz-badge").textContent = badge;
     $("quiz-question").textContent = mode === "jp" ? word.word : word.meaning;
     $("quiz-question").classList.toggle("jp", mode === "jp");
     $("quiz-prompt").textContent = mode === "jp" ? "Nghĩa của từ này là gì?" : "Từ tiếng Nhật nào có nghĩa này?";

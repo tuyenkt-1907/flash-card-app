@@ -26,7 +26,7 @@
         </select>
       </label>
       <label class="checkbox">
-        <input type="checkbox" id="include-known"> Ôn cả từ đã nhớ
+        <input type="checkbox" id="include-known"> Ôn cả từ chưa đến hạn
       </label>
     </header>
 
@@ -74,15 +74,16 @@
     </section>
 
     <section class="done" id="done-area" hidden>
-      <h2>🎉 Hoàn thành lượt học!</h2>
+      <h2>🎉 Xong bài hôm nay!</h2>
       <p id="done-text"></p>
-      <button class="btn" id="btn-review">Ôn lại tất cả từ của bài này</button>
+      <button class="btn" id="btn-review">Ôn thêm tất cả từ (không đổi lịch ôn)</button>
       <button class="btn btn-danger" id="btn-reset">Xoá tiến độ bài này, học lại từ đầu</button>
     </section>
   </main>
 
   <script src="vocab.js"></script>
   <script src="study-queue.js"></script>
+  <script src="spaced-repetition-schedule.js"></script>
   <script src="quiz-choices.js"></script>
   <script src="quiz-mode-view.js"></script>
   <script src="flash-card-app.js"></script>

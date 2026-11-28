@@ -1,28 +1,31 @@
-// Flash card screen: wires the vocabulary (vocab.js) and the study queue
-// (study-queue.js) to the page, and saves progress in the browser.
+// Flash card screen: wires the vocabulary (vocab.js), the study queue (study-queue.js)
+// and the review schedule (spaced-repetition-schedule.js) to the page,
+// and saves progress in the browser.
 (function () {
   const STORAGE_KEY = "mimikara-n3-flashcard";
+  const SR = window.SpacedRepetition;
   const words = window.VOCAB || [];
   const wordById = new Map(words.map((w) => [w.id, w]));
   const $ = (id) => document.getElementById(id);
 
-  // ---- Saved data: known word ids + settings (kept in this browser only) ----
+  // ---- Saved data: review schedule per word + settings (kept in this browser only) ----
   function loadSaved() {
+    let saved = {};
     try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
-      return {
-        known: new Set(saved.known || []), lesson: saved.lesson || "all",
-        mode: saved.mode || "jp", studyMode: saved.studyMode === "quiz" ? "quiz" : "card",
-      };
+      saved = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
     } catch (err) {
-      return { known: new Set(), lesson: "all", mode: "jp", studyMode: "card" };
+      // Storage blocked or unreadable: start fresh.
     }
+    return {
+      progress: SR.loadProgress(saved, Date.now()), lesson: saved.lesson || "all",
+      mode: saved.mode === "vn" ? "vn" : "jp", studyMode: saved.studyMode === "quiz" ? "quiz" : "card",
+    };
   }
 
   function save() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        known: [...state.known], lesson: state.lesson, mode: state.mode, studyMode: state.studyMode,
+        progress: state.progress, lesson: state.lesson, mode: state.mode, studyMode: state.studyMode,
       }));
     } catch (err) {
       // Private window or storage blocked: the app still works, progress just isn't kept.
@@ -57,11 +60,27 @@
 
   function renderProgress() {
     const list = lessonWords();
-    const knownCount = list.filter((w) => state.known.has(w.id)).length;
+    const knownCount = list.filter((w) => SR.isKnown(state.progress[w.id])).length;
     const percent = list.length ? Math.round((knownCount / list.length) * 100) : 0;
     $("progress-text").textContent =
-      `Đã nhớ ${knownCount}/${list.length} từ (${percent}%) · Còn ${state.queue.length} thẻ trong lượt này`;
+      `Đã nhớ ${knownCount}/${list.length} từ (${percent}%) · Còn ${state.queue.length} thẻ hôm nay`;
     $("progress-fill").style.width = percent + "%";
+  }
+
+  // "Từ mới" / "Đang học" / "Cấp 3 · ôn 7 ngày/lần"
+  function statusLabel(entry) {
+    if (!entry) return "Từ mới";
+    if (!SR.isKnown(entry)) return "Đang học";
+    return `Cấp ${entry.box} · ôn ${SR.INTERVAL_DAYS[entry.box - 1]} ngày/lần`;
+  }
+
+  function doneMessage() {
+    const entries = lessonWords().map((w) => state.progress[w.id]);
+    const next = SR.nextDue(entries, Date.now());
+    if (next === null) return "Bạn đã học hết các từ trong phần đang chọn.";
+    const count = entries.filter((e) => SR.isKnown(e) && e.due === next).length;
+    const date = new Date(next).toLocaleDateString("vi-VN", { weekday: "long", day: "2-digit", month: "2-digit" });
+    return `Hôm nay hết từ cần ôn. Lần ôn tiếp theo: ${date} (${count} từ).`;
   }
 
   function renderCard() {
@@ -72,16 +91,17 @@
     $("quiz-area").hidden = !word || !quiz;
     $("done-area").hidden = !!word;
     if (!word) {
-      $("done-text").textContent = `Bạn đã nhớ hết các từ trong phần đang chọn.`;
+      $("done-text").textContent = doneMessage();
       return;
     }
+    const badge = `Bài ${word.lesson} · #${word.id} · ${statusLabel(state.progress[word.id])}`;
     if (quiz) {
-      quizView.show(word, state.mode);
+      quizView.show(word, state.mode, badge);
       return;
     }
     state.flipped = false;
     $("card").classList.remove("flipped");
-    $("card-badge").textContent = `Bài ${word.lesson} · #${word.id}`;
+    $("card-badge").textContent = badge;
     $("front-text").textContent = state.mode === "jp" ? word.word : word.meaning;
     $("front-text").classList.toggle("jp", state.mode === "jp");
     $("back-word").textContent = word.word;
@@ -91,7 +111,9 @@
 
   // ---- Actions ----
   function startRound() {
-    state.queue = StudyQueue.buildQueue(lessonWords(), state.known, state.includeKnown);
+    const now = Date.now();
+    state.queue = StudyQueue.buildQueue(lessonWords(),
+      (w) => state.includeKnown || SR.isDue(state.progress[w.id], now));
     renderCard();
   }
 
@@ -103,8 +125,7 @@
   function answer(remembered) {
     const id = state.queue[0];
     if (id === undefined) return;
-    if (remembered) state.known.add(id);
-    else state.known.delete(id);
+    state.progress[id] = SR.scheduleAnswer(state.progress[id], remembered, Date.now());
     state.queue = StudyQueue.answerCard(state.queue, remembered);
     save();
     renderCard();
@@ -120,8 +141,8 @@
   }
 
   function resetLesson() {
-    if (!confirm("Xoá tiến độ 'đã nhớ' của phần đang chọn?")) return;
-    lessonWords().forEach((w) => state.known.delete(w.id));
+    if (!confirm("Xoá toàn bộ tiến độ và lịch ôn của phần đang chọn?")) return;
+    lessonWords().forEach((w) => delete state.progress[w.id]);
     save();
     startRound();
   }
@@ -135,7 +156,7 @@
   $("study-mode-select").addEventListener("change", (e) => { state.studyMode = e.target.value; save(); renderCard(); });
   $("btn-reset").addEventListener("click", resetLesson);
   $("btn-review").addEventListener("click", () => {
-    state.queue = StudyQueue.buildQueue(lessonWords(), state.known, true);
+    state.queue = StudyQueue.buildQueue(lessonWords(), () => true);
     renderCard();
   });
   $("lesson-select").addEventListener("change", (e) => { state.lesson = e.target.value; save(); startRound(); });
@@ -157,6 +178,7 @@
     return;
   }
   quizView = createQuizView({ words, onAnswered: answer });
+  save(); // persist right away so data migrated from the old format is not re-migrated each visit
   fillLessonSelect();
   startRound();
 })();

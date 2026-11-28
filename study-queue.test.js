@@ -6,19 +6,18 @@ const { buildQueue, answerCard, RETRY_GAP } = require("./study-queue.js");
 const words = [1, 2, 3, 4, 5].map((id) => ({ id, lesson: id <= 3 ? 1 : 2 }));
 const noShuffle = () => 0.999999; // Fisher-Yates with this keeps the original order
 
-test("buildQueue skips known words unless includeKnown is on", () => {
-  const known = new Set([2, 4]);
-  assert.deepEqual(buildQueue(words, known, false, noShuffle), [1, 3, 5]);
-  assert.deepEqual(buildQueue(words, known, true, noShuffle), [1, 2, 3, 4, 5]);
+test("buildQueue keeps only the words the filter selects", () => {
+  assert.deepEqual(buildQueue(words, (w) => w.id % 2 === 1, noShuffle), [1, 3, 5]);
+  assert.deepEqual(buildQueue(words, () => true, noShuffle), [1, 2, 3, 4, 5]);
 });
 
-test("buildQueue returns empty when every word is known", () => {
-  assert.deepEqual(buildQueue(words, new Set([1, 2, 3, 4, 5]), false, noShuffle), []);
-  assert.deepEqual(buildQueue([], new Set(), false, noShuffle), []);
+test("buildQueue returns empty when the filter selects nothing", () => {
+  assert.deepEqual(buildQueue(words, () => false, noShuffle), []);
+  assert.deepEqual(buildQueue([], () => true, noShuffle), []);
 });
 
 test("buildQueue shuffles but keeps every id exactly once", () => {
-  const queue = buildQueue(words, new Set(), false, Math.random);
+  const queue = buildQueue(words, () => true, Math.random);
   assert.deepEqual([...queue].sort(), [1, 2, 3, 4, 5]);
 });
 

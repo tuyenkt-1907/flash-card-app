@@ -14,9 +14,9 @@
     return result;
   }
 
-  // Ids of the words to study this round, in random order.
-  function buildQueue(words, knownIds, includeKnown, random = Math.random) {
-    const ids = words.filter((w) => includeKnown || !knownIds.has(w.id)).map((w) => w.id);
+  // Ids of the words to study this round (those shouldStudy(word) accepts), in random order.
+  function buildQueue(words, shouldStudy, random = Math.random) {
+    const ids = words.filter(shouldStudy).map((w) => w.id);
     return shuffle(ids, random);
   }
 
