@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Flash card Mimikara N3</title>
+  <link rel="stylesheet" href="flash-card-styles.css">
+</head>
+<body>
+  <main class="app">
+    <header class="toolbar">
+      <h1>Mimikara N3</h1>
+      <label>Bài
+        <select id="lesson-select"></select>
+      </label>
+      <label>Mặt trước
+        <select id="mode-select">
+          <option value="jp">Tiếng Nhật</option>
+          <option value="vn">Nghĩa tiếng Việt</option>
+        </select>
+      </label>
+      <label class="checkbox">
+        <input type="checkbox" id="include-known"> Ôn cả từ đã nhớ
+      </label>
+    </header>
+
+    <section class="progress">
+      <div class="progress-text" id="progress-text"></div>
+      <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+    </section>
+
+    <section id="study-area">
+      <div class="card" id="card" tabindex="0" role="button" aria-label="Bấm để lật thẻ">
+        <div class="card-inner">
+          <div class="card-face card-front">
+            <span class="badge" id="card-badge"></span>
+            <div class="front-text" id="front-text"></div>
+            <div class="hint">Bấm vào thẻ (hoặc phím Space) để lật</div>
+          </div>
+          <div class="card-face card-back">
+            <div class="back-word" id="back-word"></div>
+            <div class="back-reading" id="back-reading"></div>
+            <div class="back-meaning" id="back-meaning"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="btn btn-again" id="btn-again">✗ Chưa nhớ <kbd>←</kbd></button>
+        <button class="btn btn-speak" id="btn-speak" title="Nghe phát âm">🔊</button>
+        <button class="btn btn-known" id="btn-known">✓ Đã nhớ <kbd>→</kbd></button>
+      </div>
+    </section>
+
+    <section class="done" id="done-area" hidden>
+      <h2>🎉 Hoàn thành lượt học!</h2>
+      <p id="done-text"></p>
+      <button class="btn" id="btn-review">Ôn lại tất cả từ của bài này</button>
+      <button class="btn btn-danger" id="btn-reset">Xoá tiến độ bài này, học lại từ đầu</button>
+    </section>
+  </main>
+
+  <script src="vocab.js"></script>
+  <script src="study-queue.js"></script>
+  <script src="flash-card-app.js"></script>
+</body>
+</html>

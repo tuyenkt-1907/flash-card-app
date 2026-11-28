@@ -1,0 +1,5 @@
+# Source Excel file (copyrighted, not needed by the app)
+*.xlsx
+# Local agent working files
+.takumi/
+__pycache__/

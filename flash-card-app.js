@@ -1,0 +1,147 @@
+// Flash card screen: wires the vocabulary (vocab.js) and the study queue
+// (study-queue.js) to the page, and saves progress in the browser.
+(function () {
+  const STORAGE_KEY = "mimikara-n3-flashcard";
+  const words = window.VOCAB || [];
+  const wordById = new Map(words.map((w) => [w.id, w]));
+  const $ = (id) => document.getElementById(id);
+
+  // ---- Saved data: known word ids + settings (kept in this browser only) ----
+  function loadSaved() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+      return { known: new Set(saved.known || []), lesson: saved.lesson || "all", mode: saved.mode || "jp" };
+    } catch (err) {
+      return { known: new Set(), lesson: "all", mode: "jp" };
+    }
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        known: [...state.known], lesson: state.lesson, mode: state.mode,
+      }));
+    } catch (err) {
+      // Private window or storage blocked: the app still works, progress just isn't kept.
+    }
+  }
+
+  const state = { ...loadSaved(), includeKnown: false, queue: [], flipped: false };
+
+  function lessonWords() {
+    return state.lesson === "all" ? words : words.filter((w) => String(w.lesson) === state.lesson);
+  }
+
+  // ---- Rendering ----
+  function fillLessonSelect() {
+    const lessons = new Map();
+    words.forEach((w) => {
+      const entry = lessons.get(w.lesson) || { title: w.lessonTitle, count: 0 };
+      entry.count++;
+      lessons.set(w.lesson, entry);
+    });
+    const options = [`<option value="all">Tất cả (${words.length} từ)</option>`];
+    lessons.forEach((info, lesson) => {
+      options.push(`<option value="${lesson}">Bài ${lesson} – ${info.title} (${info.count})</option>`);
+    });
+    $("lesson-select").innerHTML = options.join("");
+    if (state.lesson !== "all" && !lessons.has(Number(state.lesson))) state.lesson = "all";
+    $("lesson-select").value = state.lesson;
+    $("mode-select").value = state.mode;
+  }
+
+  function renderProgress() {
+    const list = lessonWords();
+    const knownCount = list.filter((w) => state.known.has(w.id)).length;
+    const percent = list.length ? Math.round((knownCount / list.length) * 100) : 0;
+    $("progress-text").textContent =
+      `Đã nhớ ${knownCount}/${list.length} từ (${percent}%) · Còn ${state.queue.length} thẻ trong lượt này`;
+    $("progress-fill").style.width = percent + "%";
+  }
+
+  function renderCard() {
+    renderProgress();
+    const word = wordById.get(state.queue[0]);
+    $("study-area").hidden = !word;
+    $("done-area").hidden = !!word;
+    if (!word) {
+      $("done-text").textContent = `Bạn đã nhớ hết các từ trong phần đang chọn.`;
+      return;
+    }
+    state.flipped = false;
+    $("card").classList.remove("flipped");
+    $("card-badge").textContent = `Bài ${word.lesson} · #${word.id}`;
+    $("front-text").textContent = state.mode === "jp" ? word.word : word.meaning;
+    $("front-text").classList.toggle("jp", state.mode === "jp");
+    $("back-word").textContent = word.word;
+    $("back-reading").textContent = word.reading;
+    $("back-meaning").textContent = word.meaning;
+  }
+
+  // ---- Actions ----
+  function startRound() {
+    state.queue = StudyQueue.buildQueue(lessonWords(), state.known, state.includeKnown);
+    renderCard();
+  }
+
+  function flip() {
+    state.flipped = !state.flipped;
+    $("card").classList.toggle("flipped", state.flipped);
+  }
+
+  function answer(remembered) {
+    const id = state.queue[0];
+    if (id === undefined) return;
+    if (remembered) state.known.add(id);
+    else state.known.delete(id);
+    state.queue = StudyQueue.answerCard(state.queue, remembered);
+    save();
+    renderCard();
+  }
+
+  function speak() {
+    const word = wordById.get(state.queue[0]);
+    if (!word || !("speechSynthesis" in window)) return;
+    const utterance = new SpeechSynthesisUtterance(word.reading || word.word);
+    utterance.lang = "ja-JP";
+    speechSynthesis.cancel();
+    speechSynthesis.speak(utterance);
+  }
+
+  function resetLesson() {
+    if (!confirm("Xoá tiến độ 'đã nhớ' của phần đang chọn?")) return;
+    lessonWords().forEach((w) => state.known.delete(w.id));
+    save();
+    startRound();
+  }
+
+  // ---- Events ----
+  $("card").addEventListener("click", flip);
+  $("btn-known").addEventListener("click", () => answer(true));
+  $("btn-again").addEventListener("click", () => answer(false));
+  $("btn-speak").addEventListener("click", speak);
+  $("btn-reset").addEventListener("click", resetLesson);
+  $("btn-review").addEventListener("click", () => {
+    state.queue = StudyQueue.buildQueue(lessonWords(), state.known, true);
+    renderCard();
+  });
+  $("lesson-select").addEventListener("change", (e) => { state.lesson = e.target.value; save(); startRound(); });
+  $("mode-select").addEventListener("change", (e) => { state.mode = e.target.value; save(); renderCard(); });
+  $("include-known").addEventListener("change", (e) => { state.includeKnown = e.target.checked; startRound(); });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT") return;
+    if (e.key === " " || e.key === "Enter") { e.preventDefault(); flip(); }
+    else if (e.key === "ArrowRight") answer(true);
+    else if (e.key === "ArrowLeft") answer(false);
+    else if (e.key.toLowerCase() === "s") speak();
+  });
+
+  if (words.length === 0) {
+    document.querySelector(".app").innerHTML =
+      "<p>Chưa có dữ liệu từ vựng. Hãy chạy <code>python convert-excel-to-vocab.py</code> trước.</p>";
+    return;
+  }
+  fillLessonSelect();
+  startRound();
+})();
