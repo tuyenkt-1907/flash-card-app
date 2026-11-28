@@ -10,6 +10,12 @@
   <main class="app">
     <header class="toolbar">
       <h1>Mimikara N3</h1>
+      <label>Chế độ
+        <select id="study-mode-select">
+          <option value="card">Flash card</option>
+          <option value="quiz">Trắc nghiệm</option>
+        </select>
+      </label>
       <label>Bài
         <select id="lesson-select"></select>
       </label>
@@ -52,6 +58,21 @@
       </div>
     </section>
 
+    <section id="quiz-area" hidden>
+      <div class="quiz-card">
+        <span class="badge" id="quiz-badge"></span>
+        <button class="btn btn-speak quiz-speak" id="btn-quiz-speak" title="Nghe phát âm">🔊</button>
+        <div class="quiz-question" id="quiz-question"></div>
+        <div class="quiz-prompt" id="quiz-prompt"></div>
+      </div>
+      <div class="quiz-options" id="quiz-options"></div>
+      <div class="quiz-feedback" id="quiz-feedback" hidden>
+        <div id="quiz-result"></div>
+        <div class="quiz-answer" id="quiz-answer"></div>
+      </div>
+      <button class="btn btn-known quiz-next" id="btn-quiz-next" hidden>Câu tiếp theo →</button>
+    </section>
+
     <section class="done" id="done-area" hidden>
       <h2>🎉 Hoàn thành lượt học!</h2>
       <p id="done-text"></p>
@@ -62,6 +83,8 @@
 
   <script src="vocab.js"></script>
   <script src="study-queue.js"></script>
+  <script src="quiz-choices.js"></script>
+  <script src="quiz-mode-view.js"></script>
   <script src="flash-card-app.js"></script>
 </body>
 </html>

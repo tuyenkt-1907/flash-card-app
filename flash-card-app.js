@@ -10,16 +10,19 @@
   function loadSaved() {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
-      return { known: new Set(saved.known || []), lesson: saved.lesson || "all", mode: saved.mode || "jp" };
+      return {
+        known: new Set(saved.known || []), lesson: saved.lesson || "all",
+        mode: saved.mode || "jp", studyMode: saved.studyMode === "quiz" ? "quiz" : "card",
+      };
     } catch (err) {
-      return { known: new Set(), lesson: "all", mode: "jp" };
+      return { known: new Set(), lesson: "all", mode: "jp", studyMode: "card" };
     }
   }
 
   function save() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        known: [...state.known], lesson: state.lesson, mode: state.mode,
+        known: [...state.known], lesson: state.lesson, mode: state.mode, studyMode: state.studyMode,
       }));
     } catch (err) {
       // Private window or storage blocked: the app still works, progress just isn't kept.
@@ -27,6 +30,7 @@
   }
 
   const state = { ...loadSaved(), includeKnown: false, queue: [], flipped: false };
+  let quizView = null; // created at startup, see bottom of file
 
   function lessonWords() {
     return state.lesson === "all" ? words : words.filter((w) => String(w.lesson) === state.lesson);
@@ -48,6 +52,7 @@
     if (state.lesson !== "all" && !lessons.has(Number(state.lesson))) state.lesson = "all";
     $("lesson-select").value = state.lesson;
     $("mode-select").value = state.mode;
+    $("study-mode-select").value = state.studyMode;
   }
 
   function renderProgress() {
@@ -62,10 +67,16 @@
   function renderCard() {
     renderProgress();
     const word = wordById.get(state.queue[0]);
-    $("study-area").hidden = !word;
+    const quiz = state.studyMode === "quiz";
+    $("study-area").hidden = !word || quiz;
+    $("quiz-area").hidden = !word || !quiz;
     $("done-area").hidden = !!word;
     if (!word) {
       $("done-text").textContent = `Bạn đã nhớ hết các từ trong phần đang chọn.`;
+      return;
+    }
+    if (quiz) {
+      quizView.show(word, state.mode);
       return;
     }
     state.flipped = false;
@@ -120,6 +131,8 @@
   $("btn-known").addEventListener("click", () => answer(true));
   $("btn-again").addEventListener("click", () => answer(false));
   $("btn-speak").addEventListener("click", speak);
+  $("btn-quiz-speak").addEventListener("click", speak);
+  $("study-mode-select").addEventListener("change", (e) => { state.studyMode = e.target.value; save(); renderCard(); });
   $("btn-reset").addEventListener("click", resetLesson);
   $("btn-review").addEventListener("click", () => {
     state.queue = StudyQueue.buildQueue(lessonWords(), state.known, true);
@@ -131,10 +144,11 @@
 
   document.addEventListener("keydown", (e) => {
     if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT") return;
-    if (e.key === " " || e.key === "Enter") { e.preventDefault(); flip(); }
+    if (e.key.toLowerCase() === "s") speak();
+    else if (state.studyMode === "quiz") quizView.handleKey(e);
+    else if (e.key === " " || e.key === "Enter") { e.preventDefault(); flip(); }
     else if (e.key === "ArrowRight") answer(true);
     else if (e.key === "ArrowLeft") answer(false);
-    else if (e.key.toLowerCase() === "s") speak();
   });
 
   if (words.length === 0) {
@@ -142,6 +156,7 @@
       "<p>Chưa có dữ liệu từ vựng. Hãy chạy <code>python convert-excel-to-vocab.py</code> trước.</p>";
     return;
   }
+  quizView = createQuizView({ words, onAnswered: answer });
   fillLessonSelect();
   startRound();
 })();
